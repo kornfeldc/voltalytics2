@@ -1,5 +1,5 @@
 ﻿import moment from 'moment';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js';
 import { env } from '$env/dynamic/private';
 
 export interface IUserSettings {
@@ -115,18 +115,21 @@ const FixedUserSettings = {
 };
 
 /**
- * Server only: the service role key may read and write every row, so each query
+ * Server only: the server token may read and write every row of the schema
+ * "voltalytics" (and nothing else in the shared Supabase project), so each query
  * here has to filter by the signed-in user's email (or the automation hash).
  * Components import types from this file with `import type`.
  */
 export class Db {
 	static supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
+	static supabaseKey = import.meta.env.VITE_SUPABASE_KEY as string;
 
-	static getClient(): SupabaseClient {
-		const key = env.SUPABASE_SERVICE_ROLE_KEY;
-		if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY is not set');
-		return createClient(this.supabaseUrl, key, {
-			auth: { persistSession: false, autoRefreshToken: false }
+	static getClient() {
+		const token = env.SUPABASE_SERVER_TOKEN;
+		if (!token) throw new Error('SUPABASE_SERVER_TOKEN is not set');
+		return createClient(this.supabaseUrl, this.supabaseKey, {
+			db: { schema: 'voltalytics' },
+			accessToken: async () => token
 		});
 	}
 
