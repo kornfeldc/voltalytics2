@@ -15,7 +15,7 @@ PWA for home PV energy management ("Voltalytics"). It reads PV production/batter
 | Stack | SvelteKit 2, Svelte 5 (runes), TypeScript (strict), Vite 5, Tailwind 3 |
 | UI kit | shadcn-svelte (new-york style, slate base), bits-ui, vaul-svelte, lucide-svelte, chart.js |
 | Auth | Auth.js (`@auth/sveltekit`), Google provider only, configured in `src/auth.ts` |
-| Database | Supabase (Postgres), table `user`, keyed by email, anon client (`VITE_SUPABASE_URL/KEY`) |
+| Database | Supabase (Postgres), table `user`, keyed by email, server-side client with the service role key (`SUPABASE_SERVICE_ROLE_KEY`) |
 | Package manager | **pnpm** (pnpm-lock.yaml) |
 | Time | `moment` everywhere |
 | State | Svelte 5 runes modules in `src/lib/state/*.svelte.ts` |
@@ -49,7 +49,9 @@ Practical verification per change:
 ## Environment (`.env`, see `.env.example`)
 
 - `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AUTH_TRUST_HOST` — server-side, Auth.js.
-- `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` — anon key; **all `VITE_*` vars are client-exposed by design**. Per-user third-party credentials (Solarman/SolarEdge/go-e) live in the Supabase `user` row, not in env.
+- `VITE_SUPABASE_URL` — **all `VITE_*` vars are client-exposed by design**. Per-user third-party credentials (Solarman/SolarEdge/go-e) live in the Supabase `user` row, not in env.
+- `SUPABASE_SERVICE_ROLE_KEY` — server only, read in `db.ts` via `$env/dynamic/private`; never give it a `VITE_` prefix. It bypasses RLS, so every query in `Db` must filter by the session's email or the automation hash. The iOS app uses the anon key plus its login and reaches only its own row (`supabase/migrations/20261225130000_user_own_row_only.sql`).
+- Components import types from `db.ts` with `import type { … }`; a plain import (also `import { type … }`) pulls the file into the client bundle and breaks the build.
 - `VITE_SOLARMAN_URL`, `VITE_SOLAREDGE_URL`, `VITE_GOE_URL`, `VITE_AWATTAR_API` — external API base URLs (aWATTar defaults to Austria `api.awattar.at`).
 - Do not rename `AUTH_*`; Auth.js reads them. Never print or commit `.env`.
 

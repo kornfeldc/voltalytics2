@@ -1,5 +1,6 @@
 ﻿import moment from 'moment';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { env } from '$env/dynamic/private';
 
 export interface IUserSettings {
 	email: string;
@@ -113,13 +114,20 @@ const FixedUserSettings = {
 	kwDifferenceChange: 0.3
 };
 
+/**
+ * Server only: the service role key may read and write every row, so each query
+ * here has to filter by the signed-in user's email (or the automation hash).
+ * Components import types from this file with `import type`.
+ */
 export class Db {
 	static supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
-	static supabaseKey = import.meta.env.VITE_SUPABASE_KEY as string;
 
-	// @ts-ignore
 	static getClient(): SupabaseClient {
-		return createClient(this.supabaseUrl, this.supabaseKey);
+		const key = env.SUPABASE_SERVICE_ROLE_KEY;
+		if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY is not set');
+		return createClient(this.supabaseUrl, key, {
+			auth: { persistSession: false, autoRefreshToken: false }
+		});
 	}
 
 	static parseEmail(email: string): string {
@@ -137,16 +145,17 @@ export class Db {
 			.from('user')
 			.select('*')
 			.eq('email', this.parseEmail(email))
-			.single();
-		if (error) {
-			console.error(error);
-		}
+			.maybeSingle();
+		// without this a wrong key would insert and look up again forever
+		if (error) throw error;
 
 		if (!data) {
 			// insert user entry
-			const res = await supabase.from('user').insert({
+			const { error: insertError } = await supabase.from('user').insert({
 				email: this.parseEmail(email)
 			});
+			// 23505: a parallel request was faster
+			if (insertError && insertError.code !== '23505') throw insertError;
 			return this.getUserSettings(this.parseEmail(email));
 		}
 

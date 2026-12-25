@@ -15,7 +15,7 @@
 
 	import { page } from '$app/stores';
 	import { UserIcon } from 'lucide-svelte';
-	import { type IUserSettings } from '$lib/classes/db';
+	import type { IUserSettings } from '$lib/classes/db';
 	import LoaderCircle from 'lucide-svelte/icons/loader-circle';
 	import type { ICalculationSuggestion } from '$lib/classes/charging';
 	import TariffEditor from './TariffEditor.svelte';
